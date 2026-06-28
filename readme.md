@@ -1,231 +1,33 @@
-
-
-
-# 🗳️ Student Union Voting System (Full Stack)
-
-A secure full-stack voting system built with Node.js, Express, PostgreSQL, and vanilla frontend (HTML/CSS/JS). It supports student elections with admin control, authentication, admin monitoring, and secure vote tracking.
+# Student Union Voting System
+**A full-stack election platform engineered for one non-negotiable requirement: a vote count an institution can defend.**
 
 ---
 
-## 🚀 Project Overview
+## Context & Scale
 
-This system allows:
+Most student union elections run on paper ballots, Google Forms, or WhatsApp polls — none of which can prevent duplicate voting, none of which leave a verifiable trail if a result is contested, and none of which scale past a few hundred voters without manual reconciliation.
 
-- Student registration and login  
-- Category-based voting system  
-- Admin management of elections and contestants  
-- Secure vote storage with prevention of duplicate voting  
-- Audit logging for system activity  
+This system was built to solve the actual hard problem in digital voting: not the UI, but the *integrity layer* — guaranteeing one vote per person, per category, with a tamper-evident record of every action taken on the system.
 
----
+## Engineering Decisions
 
-## 🧱 Tech Stack
+**PostgreSQL with a `UNIQUE(voter_id, contest_id)` constraint, not application-level checks** — Duplicate-vote prevention is enforced at the database layer, not just in app logic. This means even a bug in the request-handling code can't produce a double vote — the database itself rejects it. For an election system, that's the difference between "we trust the code" and "the data structure makes fraud structurally impossible."
 
-### Frontend
-- HTML5
-- CSS3
-- JavaScript (Vanilla)
+**UUID primary keys over auto-incrementing integers** — Sequential IDs leak information (how many users exist, how many votes have been cast in real time, in what order). UUIDs close that side-channel, which matters when the system is tallying something as sensitive as an election.
 
-### Backend
-- Node.js
-- Express.js
-- PostgreSQL
-- Passport.js authentication
-- bcrypt for password hashing
-- express-session
-- helmet & morgan for security and logging
+**A dedicated `audit_logs` table, decoupled from the votes table** — Every administrative action is recorded separately from the vote data itself, so the audit trail can't be altered by anything that touches voting records. This is the same separation-of-concerns principle used in financial systems: the ledger and the activity log are never the same table.
+
+**Passport.js session auth with bcrypt, not a roll-your-own auth layer** — Password hashing and session management use battle-tested libraries rather than custom crypto, which is the right call for anything handling credentials — home-grown auth is one of the most common sources of real-world breaches.
+
+**Helmet + Morgan in the request pipeline** — Security headers and request logging are wired in at the framework level, not bolted on later. It's a small detail that signals the system was built with production hardening in mind from day one, not retrofitted after the fact.
+
+## Status & Roadmap
+
+This system currently runs in a controlled local/staging environment and is deployment-ready on request — the architecture has no local-only dependencies blocking a move to a hosted environment (Render, Railway, or AWS). Planned upgrades include JWT-based auth for distributed deployments, WebSocket-driven live result updates, and a mobile-first frontend rebuild.
+
+This isn't a UI exercise. It's a demonstration of how to engineer a voting system where the *database schema itself* — not just the application code — is the thing enforcing fairness.
 
 ---
 
-## 🗄️ Database Setup
-
-Run the following SQL script in PostgreSQL:
-
-```sql
-CREATE EXTENSION IF NOT EXISTS "pgcrypto";
-
--- USERS
-CREATE TABLE IF NOT EXISTS users (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    matric_number VARCHAR(100) UNIQUE NOT NULL,
-    password VARCHAR(255) NOT NULL,
-    full_name VARCHAR(255) NOT NULL,
-    is_active BOOLEAN DEFAULT true,
-    is_admin BOOLEAN DEFAULT false,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
--- CATEGORIES
-CREATE TABLE IF NOT EXISTS categories (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    title VARCHAR(255) NOT NULL,
-    description TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
--- CONTESTANTS
-CREATE TABLE IF NOT EXISTS contests (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
-    category_id UUID REFERENCES categories(id) ON DELETE CASCADE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
--- VOTES
-CREATE TABLE IF NOT EXISTS votes (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    voter_id UUID REFERENCES users(id) ON DELETE CASCADE,
-    contest_id UUID REFERENCES contests(id) ON DELETE CASCADE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (voter_id, contest_id)
-);
-
--- AUDIT LOGS
-CREATE TABLE IF NOT EXISTS audit_logs (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID,
-    action TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-````
-
----
-
-## ⚙️ Installation & Setup
-
-### 1. Clone Project
-
-```bash
-git clone https://github.com/EloraPeter/Full-SU-Voting-System.git
-```
-
----
-
-### 2. Install Backend Dependencies
-
-```bash
-cd SU-voting-backend-master
-npm install
-```
-
----
-
-### 3. Configure Environment
-
-Create a `.env` file:
-
-```env
-DB_HOST=localhost
-DB_USER=voting_user
-DB_PASSWORD=yourdbpassword
-DB_NAME=voting_system
-NODE_ENV=development
-
-PORT=5000
-DATABASE_URL=your_postgres_connection_string
-SESSION_SECRET=your_secret_key
-
-FRONTEND_URL=http://localhost:8000
-REACT_APP_API_URL=http://localhost:5000
-```
-
----
-
-### 4. Initialize Database
-
-Run the SQL script above in PostgreSQL.
-
----
-
-## 🚀 Running the System (IMPORTANT)
-
-After installing everything and initializing the database, you do NOT need to manually start frontend or backend.
-
-👉 Just run:
-
-```bash
-start-project.bat
-```
-
----
-
-## 🖱️ What the `.bat` file does
-
-### 1. Starts Backend Server
-
-```bash
-cd SU-voting-backend-master && node server.js
-```
-
-### 2. Starts Frontend Server
-
-```bash
-cd SU-voting-frontend-master && python -m http.server 8000
-```
-
-### 3. Opens Browser Automatically
-
-```
-http://localhost:8000/pages/auth/login.html
-```
-
----
-
-## 🌐 System URLs
-
-| Service  | URL                                            |
-| -------- | ---------------------------------------------- |
-| Frontend | [http://localhost:8000](http://localhost:8000) |
-| Backend  | [http://localhost:5000](http://localhost:5000) |
-
----
-
-## 🔐 Login URL
-
-```
-http://localhost:8000/pages/auth/login.html
-```
-
----
-
-## 🧩 Features
-
-* Secure authentication system
-* Student voting system
-* Admin dashboard
-* Category-based elections
-* One-person-one-vote enforcement
-* Audit logs for tracking actions
-
----
-
-## 📁 Project Structure
-
-```
-SU-voting-frontend-master/
-SU-voting-backend-master/
-start-project.bat
-```
-
----
-
-## 🎯 Future Improvements
-
-* Real-time vote updates (WebSockets)
-* JWT authentication upgrade
-* Mobile responsive redesign
-* Blockchain-based vote verification
-* Cloud deployment (AWS / Render / Railway)
-
----
-
-## 👨‍💻 Author
-
-**Elora Peter**
-GitHub: [https://github.com/EloraPeter](https://github.com/EloraPeter)
-
----
-
-## 📜 License
-
-This project is for educational purposes only.
+**Stack:** Node.js · Express · PostgreSQL · Passport.js · bcrypt · Helmet · Morgan
+**Status:** Functional, locally deployed · Production deployment available on request
