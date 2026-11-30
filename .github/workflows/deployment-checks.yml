@@ -1,0 +1,22 @@
+name: Deployment checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  deployment-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm test
+        working-directory: SU-voting-backend-master
+      - run: node --check server.js
+        working-directory: SU-voting-backend-master
+      - run: node --check ../SU-voting-frontend-master/config.js
+        working-directory: SU-voting-backend-master

@@ -5,7 +5,11 @@
 
 const CONFIG = {
   // API Configuration
-  API_ORIGIN: "http://localhost:5000",
+  // The Docker deployment proxies /api to the backend on the same origin.
+  // Keep the localhost fallback for the standalone development server.
+  API_ORIGIN: window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+    ? "http://localhost:5000"
+    : "",
   API_VERSION: "v1",
 
   // Get full API URL

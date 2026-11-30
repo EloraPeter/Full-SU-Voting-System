@@ -8,8 +8,8 @@ RUN apk add --no-cache postgresql-client
 # Copy package files
 COPY package*.json ./
 
-# Install ALL deps (nodemon optional, but safe)
-RUN npm install
+# Install locked production dependencies only.
+RUN npm ci --omit=dev
 
 # Copy app
 COPY . .

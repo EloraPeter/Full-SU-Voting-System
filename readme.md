@@ -1,33 +1,48 @@
-# Student Union Voting System
-**A full-stack election platform engineered for one non-negotiable requirement: a vote count an institution can defend.**
+# Full SU Voting System
 
----
+[![Deployment checks](https://github.com/EloraPeter/Full-SU-Voting-System/actions/workflows/deployment-checks.yml/badge.svg)](https://github.com/EloraPeter/Full-SU-Voting-System/actions/workflows/deployment-checks.yml)
 
-## Context & Scale
+An election management application for student unions, with a static web client, Node.js/Express API, and PostgreSQL database. It supports voter accounts, category-based ballots, contestant management, admin pages, and activity logs.
 
-Most student union elections run on paper ballots, Google Forms, or WhatsApp polls — none of which can prevent duplicate voting, none of which leave a verifiable trail if a result is contested, and none of which scale past a few hundred voters without manual reconciliation.
+## Run locally or as a single hosted stack
 
-This system was built to solve the actual hard problem in digital voting: not the UI, but the *integrity layer* — guaranteeing one vote per person, per category, with a tamper-evident record of every action taken on the system.
+The Docker Compose setup runs the web client, API, and PostgreSQL together. It can run on a developer machine or on a Docker-capable cloud host.
 
-## Engineering Decisions
+1. Install Docker Engine or Docker Desktop with Compose.
+2. Copy `.env.example` to `.env` and replace both example secrets. Hex values avoid URL-escaping issues in the database connection string.
+   ```sh
+   cp .env.example .env
+   openssl rand -hex 32
+   ```
+   Use one generated value for `POSTGRES_PASSWORD` and a separate one for `SESSION_SECRET`.
+3. For a hosted deployment, set `ALLOWED_ORIGINS` to the public HTTPS origin and configure the hosting platform to terminate TLS in front of the web service.
+4. Start the stack:
+   ```sh
+   docker compose up --build -d
+   ```
+5. Open `http://localhost:8080` locally, or the configured public host.
 
-**PostgreSQL with a `UNIQUE(voter_id, contest_id)` constraint, not application-level checks** — Duplicate-vote prevention is enforced at the database layer, not just in app logic. This means even a bug in the request-handling code can't produce a double vote — the database itself rejects it. For an election system, that's the difference between "we trust the code" and "the data structure makes fraud structurally impossible."
+Stop it with `docker compose down`. Database files persist in the `postgres-data` volume; `docker compose down -v` permanently deletes that volume. Back up the database volume before upgrades or maintenance.
 
-**UUID primary keys over auto-incrementing integers** — Sequential IDs leak information (how many users exist, how many votes have been cast in real time, in what order). UUIDs close that side-channel, which matters when the system is tallying something as sensitive as an election.
+The included SQL initializes a new database only. It does not migrate an existing database. For standalone backend development, configure `DATABASE_URL`, `SESSION_SECRET`, and `ALLOWED_ORIGINS`. Set `DATABASE_SSL=true` if your database provider requires TLS. For frontend development details, see [the frontend guide](SU-voting-frontend-master/DEVELOPMENT.md). To run the static frontend separately, update `SU-voting-frontend-master/config.js` with your API origin and allow that origin in the backend.
 
-**A dedicated `audit_logs` table, decoupled from the votes table** — Every administrative action is recorded separately from the vote data itself, so the audit trail can't be altered by anything that touches voting records. This is the same separation-of-concerns principle used in financial systems: the ledger and the activity log are never the same table.
+## Deployment boundaries
 
-**Passport.js session auth with bcrypt, not a roll-your-own auth layer** — Password hashing and session management use battle-tested libraries rather than custom crypto, which is the right call for anything handling credentials — home-grown auth is one of the most common sources of real-world breaches.
+This Compose deployment is a single application/API instance with a single PostgreSQL service. It is a portable starting point for cloud hosting and local installation; high availability, automated database backups, managed secrets, monitoring, and multi-instance session storage must be configured for a particular institution before production use. The app's current session store is process-local, so do not horizontally scale the API until a shared session store is added.
 
-**Helmet + Morgan in the request pipeline** — Security headers and request logging are wired in at the framework level, not bolted on later. It's a small detail that signals the system was built with production hardening in mind from day one, not retrofitted after the fact.
+Electronic elections affect real institutional decisions. Before using this software for a binding election, institutions should commission an independent security and accessibility review, validate voter eligibility and ballot secrecy requirements, rehearse backup/restore and incident procedures, and conduct a controlled pilot. The codebase does not claim certification or guarantee end-to-end verifiability.
 
-## Status & Roadmap
+## Security notes
 
-This system currently runs in a controlled local/staging environment and is deployment-ready on request — the architecture has no local-only dependencies blocking a move to a hosted environment (Render, Railway, or AWS). Planned upgrades include JWT-based auth for distributed deployments, WebSocket-driven live result updates, and a mobile-first frontend rebuild.
+- Set unique secrets per deployment. Production startup rejects a missing `SESSION_SECRET`.
+- Keep PostgreSQL private; Compose does not publish its port to the host.
+- Use HTTPS and a narrowly scoped `ALLOWED_ORIGINS` list.
+- The repository's SQL migration enforces a unique voter/contestant vote pair. Application logic also checks one vote per voter per category; review concurrency and ballot-change behavior against each institution's election rules before use.
+- Do not commit `.env`, voter exports, database backups, or production logs.
 
-This isn't a UI exercise. It's a demonstration of how to engineer a voting system where the *database schema itself* — not just the application code — is the thing enforcing fairness.
+## Repository layout
 
----
-
-**Stack:** Node.js · Express · PostgreSQL · Passport.js · bcrypt · Helmet · Morgan
-**Status:** Functional, locally deployed · Production deployment available on request
+- `SU-voting-frontend-master/` — student and admin web pages
+- `SU-voting-backend-master/` — API, database schema, and backend container
+- `docker-compose.yml`, `nginx.conf` — unified local/hosted deployment
+- `.env.example` — deployment variable template
