@@ -10,13 +10,20 @@ const session = require('express-session');
 dotenv.config();
 
 const app = express();
+const isProduction = process.env.NODE_ENV === 'production';
+
+if (isProduction && !process.env.SESSION_SECRET) {
+  throw new Error('SESSION_SECRET must be set in production');
+}
+
+if (isProduction) app.set('trust proxy', 1);
 
 // Middleware
 app.use(helmet());
 const allowedOrigins = [
   'http://localhost:8000',
   'http://127.0.0.1:8000',
-  'https://su-voting-frontend.vercel.app'
+  ...(process.env.ALLOWED_ORIGINS || '').split(',').map(origin => origin.trim()).filter(Boolean)
 ];
 
 app.use(cors({
@@ -40,13 +47,14 @@ app.options(/.*/, cors());
 app.use(express.json());
 app.use(morgan('dev'));
 app.use(session({
-    secret: process.env.SECRET_KEY || 'default-secret',
+    secret: process.env.SESSION_SECRET || 'local-only-change-me',
     resave: false,
     saveUninitialized: false,
     rolling: true,
     cookie: {
         httpOnly: true,
-        secure: false,
+        secure: isProduction,
+        sameSite: isProduction ? 'none' : 'lax',
         maxAge: 7 * 24 * 60 * 60 * 1000
     }
 }));

@@ -4,7 +4,7 @@
   "description": "",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node ../tests/deployment-smoke.js",
     "db-local:init": "npx dotenv-cli -e .env.local -- psql -f init.sql",
     "db:init": "node init-db.js",
     "start": "node server.js",
